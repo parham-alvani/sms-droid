@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -49,6 +49,7 @@ import me.parham1995.sms.core.ContactIndex
 import me.parham1995.sms.data.contacts.ContactsSource
 import me.parham1995.sms.ui.Avatar
 import me.parham1995.sms.ui.mutedText
+import me.parham1995.sms.ui.rememberSyncedTextFieldState
 import javax.inject.Inject
 
 @HiltViewModel
@@ -100,16 +101,12 @@ fun NewMessageScreen(
                 .imePadding(),
         ) {
             OutlinedTextField(
-                value = query,
-                onValueChange = { viewModel.query.value = it },
+                state = rememberSyncedTextFieldState(query) { viewModel.query.value = it },
                 label = { Text("To") },
                 placeholder = { Text("Name or number") },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
-                keyboardActions =
-                    KeyboardActions(
-                        onNext = { if (typed.isNotEmpty()) onChosen(typed, viewModel.draft) },
-                    ),
+                onKeyboardAction = { if (typed.isNotEmpty()) onChosen(typed, viewModel.draft) },
                 modifier =
                     Modifier
                         .fillMaxWidth()

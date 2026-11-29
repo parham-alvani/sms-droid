@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
@@ -70,6 +71,7 @@ import me.parham1995.sms.ui.DeletingDialog
 import me.parham1995.sms.ui.GroupChips
 import me.parham1995.sms.ui.GroupTags
 import me.parham1995.sms.ui.mutedText
+import me.parham1995.sms.ui.rememberSyncedTextFieldState
 import me.parham1995.sms.ui.shortTime
 import me.parham1995.sms.ui.theme.fontFor
 
@@ -205,10 +207,9 @@ fun ConversationsScreen(
                     title = {
                         if (searching) {
                             TextField(
-                                value = query,
-                                onValueChange = { viewModel.query.value = it },
+                                state = rememberSyncedTextFieldState(query) { viewModel.query.value = it },
                                 placeholder = { Text("Search") },
-                                singleLine = true,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 colors =
                                     TextFieldDefaults.colors(
                                         focusedContainerColor = Color.Transparent,
