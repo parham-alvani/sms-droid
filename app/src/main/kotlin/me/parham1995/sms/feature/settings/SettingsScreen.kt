@@ -17,6 +17,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -63,6 +67,7 @@ import me.parham1995.sms.data.Settings
 import me.parham1995.sms.data.ThemeChoice
 import me.parham1995.sms.messaging.CallScreener
 import me.parham1995.sms.messaging.DefaultSmsApp
+import me.parham1995.sms.ui.DigitsOnly
 import me.parham1995.sms.ui.mutedText
 import java.text.DateFormat
 import java.util.Date
@@ -307,7 +312,8 @@ private fun Blocked(
     onBlock: (String) -> Unit,
     onUnblock: (String) -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
+    val state = rememberTextFieldState()
+    val text = state.text.toString()
     Column {
         Text(
             if (entries.isEmpty()) {
@@ -320,17 +326,16 @@ private fun Blocked(
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
+                state = state,
                 label = { Text("Number, sender name or range") },
                 supportingText = { Text("0942 200 0176, ResalatBank, or 0942* for every number starting 0942") },
-                singleLine = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.weight(1f),
             )
             OutlinedButton(
                 onClick = {
                     onBlock(text)
-                    text = ""
+                    state.clearText()
                 },
                 enabled = text.isNotBlank(),
             ) { Text("Block") }
@@ -362,15 +367,17 @@ private fun CallingCode(
     settings: Settings,
     onSave: (String) -> Unit,
 ) {
-    var code by rememberSaveable(settings.callingCode) { mutableStateOf(settings.callingCode) }
+    val state =
+        rememberSaveable(settings.callingCode, saver = TextFieldState.Saver) { TextFieldState(settings.callingCode) }
+    val code = state.text.toString()
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = code,
-            onValueChange = { code = it.filter(Char::isDigit) },
+            state = state,
             label = { Text("Country code") },
             prefix = { Text("+") },
             supportingText = { Text("Makes 0912… and +98912… one number") },
-            singleLine = true,
+            inputTransformation = DigitsOnly,
+            lineLimits = TextFieldLineLimits.SingleLine,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
         )
@@ -383,23 +390,25 @@ private fun Repository(
     settings: Settings,
     onSave: (remoteUrl: String, branch: String) -> Unit,
 ) {
-    var url by rememberSaveable(settings.remoteUrl) { mutableStateOf(settings.remoteUrl) }
-    var branch by rememberSaveable(settings.branch) { mutableStateOf(settings.branch) }
+    val urlState =
+        rememberSaveable(settings.remoteUrl, saver = TextFieldState.Saver) { TextFieldState(settings.remoteUrl) }
+    val branchState =
+        rememberSaveable(settings.branch, saver = TextFieldState.Saver) { TextFieldState(settings.branch) }
+    val url = urlState.text.toString()
+    val branch = branchState.text.toString()
     OutlinedTextField(
-        value = url,
-        onValueChange = { url = it },
+        state = urlState,
         label = { Text("Repository") },
         placeholder = { Text("git@github.com:you/sms-backup.git") },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
         modifier = Modifier.fillMaxWidth(),
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
-            value = branch,
-            onValueChange = { branch = it },
+            state = branchState,
             label = { Text("Branch") },
-            singleLine = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
             modifier = Modifier.weight(1f),
         )
         OutlinedButton(
@@ -453,24 +462,26 @@ private fun GitAuthor(
     settings: Settings,
     onSave: (name: String, email: String) -> Unit,
 ) {
-    var name by rememberSaveable(settings.authorName) { mutableStateOf(settings.authorName) }
-    var email by rememberSaveable(settings.authorEmail) { mutableStateOf(settings.authorEmail) }
+    val nameState =
+        rememberSaveable(settings.authorName, saver = TextFieldState.Saver) { TextFieldState(settings.authorName) }
+    val emailState =
+        rememberSaveable(settings.authorEmail, saver = TextFieldState.Saver) { TextFieldState(settings.authorEmail) }
+    val name = nameState.text.toString()
+    val email = emailState.text.toString()
     val emailValid = email.isBlank() || EMAIL.matches(email.trim())
     Text("Commit author", style = MaterialTheme.typography.labelLarge)
     OutlinedTextField(
-        value = name,
-        onValueChange = { name = it },
+        state = nameState,
         label = { Text("Name") },
         placeholder = { Text("sms-droid") },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
-        value = email,
-        onValueChange = { email = it },
+        state = emailState,
         label = { Text("Email") },
         placeholder = { Text("sms-droid@localhost") },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         isError = !emailValid,
         supportingText = { if (!emailValid) Text("Not an email address") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, autoCorrectEnabled = false),

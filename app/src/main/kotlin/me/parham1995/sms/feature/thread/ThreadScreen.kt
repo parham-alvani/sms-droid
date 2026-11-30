@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -65,6 +66,7 @@ import me.parham1995.sms.ui.clockTime
 import me.parham1995.sms.ui.dayLabel
 import me.parham1995.sms.ui.dayOf
 import me.parham1995.sms.ui.mutedText
+import me.parham1995.sms.ui.rememberSyncedTextFieldState
 import me.parham1995.sms.ui.theme.fontFor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -371,10 +373,9 @@ private fun Composer(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
-                    value = draft,
-                    onValueChange = onDraft,
+                    state = rememberSyncedTextFieldState(draft, onDraft),
                     placeholder = { Text("Message") },
-                    maxLines = 6,
+                    lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                     shape = RoundedCornerShape(24.dp),
                     modifier = Modifier.weight(1f),
                 )
