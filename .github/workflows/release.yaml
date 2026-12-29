@@ -7,6 +7,12 @@ on:
 permissions:
   contents: write
 
+env:
+  # The certificate of the key made on 2026-12-29, after the first key leaked.
+  # signing/sms.lineage is the first key's statement that this one follows it:
+  # Android takes the update in place, and then refuses the first key.
+  CERTIFICATE_SHA256: f284d6d7dc6ef85cc665aa308723c0d75e31795e7807c2a05c6187c8f58db3a3
+
 jobs:
   release:
     name: Publish a signed APK
@@ -35,23 +41,10 @@ jobs:
       - name: Format, lint and tests
         run: ./gradlew ktlintCheck test lintRelease
 
-      - name: Restore the signing key
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::KEYSTORE_BASE64 is not set. The build would fall back to the debug key,"
-            echo "::error::which cannot be updated in place later. Refusing to publish."
-            exit 1
-          fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-
+      # Gradle cannot write a lineage into the signature, so it signs with the
+      # debug key it falls back to, and the Sign step replaces that signature.
+      # The release key is never on the disk while Gradle runs.
       - name: Build
-        env:
-          SMS_KEYSTORE: ${{ runner.temp }}/release.jks
-          SMS_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SMS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          SMS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew assembleRelease
 
       # R8 only runs on release builds, so this is the only place the check
@@ -60,11 +53,35 @@ jobs:
       - name: The SSH transport's reflective classes survived R8
         run: ./tools/verify-apk.sh app/build/outputs/apk/release/app-release.apk
 
-      - name: Collect the artifact and its fingerprint
+      - name: Sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 is not set, so there is no key to sign with. Refusing to publish."
+            exit 1
+          fi
+          keystore="$RUNNER_TEMP/release.p12"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore")
+          apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
+          # Scheme v3 alone: v2 has no place for the lineage and would need the
+          # first, leaked key again.
+          "$apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD \
+            --lineage signing/sms.lineage --rotation-min-sdk-version 28 \
+            --alignment-preserved true \
+            --v1-signing-enabled false --v2-signing-enabled false \
+            --v3-signing-enabled true --v4-signing-enabled false \
+            --out "sms-${GITHUB_REF_NAME#v}.apk" app/build/outputs/apk/release/app-release.apk
+
+      - name: Check the signature and collect the fingerprint
         run: |
           version="${GITHUB_REF_NAME#v}"
           apk="sms-$version.apk"
-          mv app/build/outputs/apk/release/app-release.apk "$apk"
           sha256sum "$apk" > "$apk.sha256"
 
           apksigner=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort | tail -1)
@@ -76,6 +93,24 @@ jobs:
           # after the fact rather than assumed from the build succeeding.
           if [ -z "$fingerprint" ]; then
             echo "::error::could not read a signing certificate from $apk"
+            exit 1
+          fi
+          if [ "$fingerprint" != "$CERTIFICATE_SHA256" ]; then
+            echo "::error::$apk is signed with '$fingerprint', not this app's key."
+            exit 1
+          fi
+          # The first key hands over the data and the permissions the app
+          # declares: without the second, Android refuses the update with
+          # INSTALL_FAILED_DUPLICATE_PERMISSION. With the rollback capability,
+          # whoever has the first key could take the app back.
+          lineage=$("$apksigner" lineage --in "$apk" --print-certs -v)
+          test "$(grep -c 'certificate SHA-256 digest' <<<"$lineage")" -eq 2
+          if grep -qE 'rollback capability *: true' <<<"$lineage"; then
+            echo "::error::the lineage of $apk lets an old key replace the app."
+            exit 1
+          fi
+          if grep -qE 'permission capability *: false' <<<"$lineage"; then
+            echo "::error::Android would refuse $apk as an update: no permission capability."
             exit 1
           fi
 
@@ -94,8 +129,10 @@ jobs:
           first time.
 
           An update only installs over an existing copy if it was signed with
-          the same key, so check the fingerprint matches the one on the release
-          you installed last:
+          the same key, or with the key that follows it. Releases up to 0.4.1
+          have the first key, \`3e45bff0…\`, which leaked in December 2026.
+          Since then the fingerprint is this one, and an update over an older
+          release keeps the app's data:
 
           \`\`\`text
           $FINGERPRINT

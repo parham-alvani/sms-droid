@@ -1,0 +1,1 @@
+This version has a new signing key, because the old one leaked. Your settings stay as they are. After this update, Android refuses an app signed with the old key. Libraries are up to date.

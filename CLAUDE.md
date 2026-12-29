@@ -51,6 +51,10 @@ Keep Android out of `core/sms`. Anything that decides who a message is from, or 
 
 `core/data` runs Robolectric on SDK 36, because Robolectric refuses a manifest whose `minSdk` is above the emulated SDK. SDK 36 needs Java 21, so `core/data/build.gradle.kts` gives the test JVM a Java 21 launcher and opens `java.io` and `jdk.internal.access`; the code itself is still compiled for 17. `BackupGitTest` runs against a bare repository on disk.
 
+## Signing
+
+The signing key changed after 0.4.1, because the first one leaked in December 2026. `signing/sms.lineage` is the first key's statement that the new key follows it, and it is public. The release workflow signs with `apksigner`, not Gradle, because Gradle cannot write a lineage. Never drop `--lineage` while an install of 0.4.1 or older may exist, never give an old key the rollback capability, never take the permission capability from it (Android then refuses the update, because the app declares a permission of its own), and keep scheme v3 alone: v2 would need the leaked key again. The new key is in Parham's password manager, and the certificate is pinned in `release.yaml`.
+
 ## Public-repo hygiene
 
 This repository is public; the backup it writes is the user's choice. Never commit a message, a phone number from a real phone, a remote URL, or a log from a real backup. `.gitignore` refuses `*.jsonl` outside test resources.
