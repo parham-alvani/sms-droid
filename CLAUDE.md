@@ -53,7 +53,7 @@ Keep Android out of `core/sms`. Anything that decides who a message is from, or 
 
 ## Signing
 
-The signing key changed after 0.4.1, because the first one leaked in December 2026. `signing/sms.lineage` is the first key's statement that the new key follows it, and it is public. The release workflow signs with `apksigner`, not Gradle, because Gradle cannot write a lineage. Never drop `--lineage` while an install of 0.4.1 or older may exist, never give an old key the rollback capability, and keep scheme v3 alone: v2 would need the leaked key again. The new key is in Parham's password manager, and the certificate is pinned in `release.yaml`.
+The signing key changed after 0.4.1, because the first one leaked in December 2026. `signing/sms.lineage` is the first key's statement that the new key follows it, and it is public. The release workflow signs with `apksigner`, not Gradle, because Gradle cannot write a lineage. Never drop `--lineage` while an install of 0.4.1 or older may exist, never give an old key the rollback capability, never take the permission capability from it (Android then refuses the update, because the app declares a permission of its own), and keep scheme v3 alone: v2 would need the leaked key again. The new key is in Parham's password manager, and the certificate is pinned in `release.yaml`.
 
 ## Public-repo hygiene
 

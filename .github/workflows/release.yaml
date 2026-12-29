@@ -99,12 +99,18 @@ jobs:
             echo "::error::$apk is signed with '$fingerprint', not this app's key."
             exit 1
           fi
-          # The first key may hand over the data and nothing else. With the
-          # rollback capability, whoever has it could take the app back.
+          # The first key hands over the data and the permissions the app
+          # declares: without the second, Android refuses the update with
+          # INSTALL_FAILED_DUPLICATE_PERMISSION. With the rollback capability,
+          # whoever has the first key could take the app back.
           lineage=$("$apksigner" lineage --in "$apk" --print-certs -v)
           test "$(grep -c 'certificate SHA-256 digest' <<<"$lineage")" -eq 2
           if grep -qE 'rollback capability *: true' <<<"$lineage"; then
             echo "::error::the lineage of $apk lets an old key replace the app."
+            exit 1
+          fi
+          if grep -qE 'permission capability *: false' <<<"$lineage"; then
+            echo "::error::Android would refuse $apk as an update: no permission capability."
             exit 1
           fi
 
